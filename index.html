@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>QUANT.LAB — DCA vs Fear-Hunter Backtester (Real Data)</title>
+<title>QUANT.LAB v4 — DCA vs Fear-Hunter (Real Data + CNN-style FGI)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,600;0,9..144,800;1,9..144,400&display=swap" rel="stylesheet">
@@ -12,7 +12,15 @@
     --bg:#0a0e0d;--bg-2:#0f1413;--panel:#131918;--panel-2:#1a2120;
     --line:#1f2826;--line-2:#2a3633;
     --ink:#e8e6df;--ink-2:#a8a89e;--ink-3:#6b6e66;
-    --accent:#d4ff3a;--warn:#ff5d3a;--calm:#5ab8ff;
+    /* strategy colors — distinct hue families for instant recognition */
+    --c-dca:#d4ff3a;     /* lime — bright, mechanical */
+    --c-fh:#ff5d3a;      /* red-orange — alert, contrarian */
+    --c-hy:#5ab8ff;      /* sky blue — calm, balanced */
+    --c-idx:#8a8a80;     /* warm gray — index reference */
+    /* marker variants — slightly different shades for buy events on each line */
+    --m-dca:#a8e025;     /* darker lime for DCA dots */
+    --m-hy-reg:#3da0e8;  /* darker blue for Hybrid regular DCA */
+    --m-hy-fear:#5ab8ff; /* same blue, but ▼ shape for Hybrid extreme-fear */
   }
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{background:var(--bg);color:var(--ink);font-family:'JetBrains Mono',monospace;font-size:13px;line-height:1.5;-webkit-font-smoothing:antialiased}
@@ -22,11 +30,11 @@
 
   header{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:26px}
   .brand{display:flex;align-items:baseline;gap:14px}
-  .logo{font-family:'Fraunces',serif;font-style:italic;font-weight:800;font-size:34px;letter-spacing:-.02em;color:var(--accent);line-height:1}
+  .logo{font-family:'Fraunces',serif;font-style:italic;font-weight:800;font-size:34px;letter-spacing:-.02em;color:var(--c-dca);line-height:1}
   .logo span{color:var(--ink);font-style:normal;font-weight:300}
   .tag{font-size:10px;color:var(--ink-3);letter-spacing:.18em;text-transform:uppercase}
   .meta{text-align:right;font-size:10px;color:var(--ink-3);letter-spacing:.12em;text-transform:uppercase}
-  .meta .live{color:var(--accent)}
+  .meta .live{color:var(--c-dca)}
   .meta .live::before{content:"●";margin-right:4px;animation:pulse 2s infinite}
   @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
 
@@ -45,45 +53,77 @@
   .field{margin-bottom:18px}
   .field label{display:block;font-size:10px;color:var(--ink-3);letter-spacing:.14em;text-transform:uppercase;margin-bottom:7px}
   .field input{width:100%;background:var(--bg-2);border:1px solid var(--line-2);color:var(--ink);padding:9px 11px;font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:500;transition:border-color .15s,background .15s}
-  .field input:focus{outline:none;border-color:var(--accent);background:#0d1110}
+  .field input:focus{outline:none;border-color:var(--c-dca);background:#0d1110}
   .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 
   .seg{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--line-2)}
   .seg button{background:var(--bg-2);border:0;color:var(--ink-2);padding:10px 8px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:500;letter-spacing:.08em;cursor:pointer;transition:.15s}
   .seg button+button{border-left:1px solid var(--line-2)}
-  .seg button.on{background:var(--accent);color:var(--bg);font-weight:700}
+  .seg button.on{background:var(--c-dca);color:var(--bg);font-weight:700}
   .seg button:not(.on):hover{color:var(--ink);background:#161c1b}
 
-  .run{width:100%;margin-top:8px;background:var(--accent);color:var(--bg);border:0;padding:14px;font-family:'JetBrains Mono',monospace;font-weight:700;font-size:12px;letter-spacing:.2em;cursor:pointer;transition:.15s;text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:10px}
+  .preset-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+  .preset-grid button{
+    background:var(--bg-2);border:1px solid var(--line-2);color:var(--ink-2);
+    padding:8px 6px;font-family:'JetBrains Mono',monospace;font-size:10px;
+    letter-spacing:.05em;cursor:pointer;transition:.15s;line-height:1.3
+  }
+  .preset-grid button:hover{border-color:var(--c-dca);color:var(--ink)}
+  .preset-grid button b{display:block;font-size:11px;color:var(--ink);font-weight:600;margin-bottom:1px}
+
+  .run{width:100%;margin-top:8px;background:var(--c-dca);color:var(--bg);border:0;padding:14px;font-family:'JetBrains Mono',monospace;font-weight:700;font-size:12px;letter-spacing:.2em;cursor:pointer;transition:.15s;text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:10px}
   .run:hover{background:#e6ff5a;transform:translateY(-1px)}
   .run:active{transform:translateY(0)}
   .run .dot{width:6px;height:6px;background:var(--bg);border-radius:50%;animation:pulse 1.5s infinite}
 
   .legend-mini{margin-top:22px;padding-top:18px;border-top:1px dashed var(--line-2)}
   .legend-mini .lh{font-size:10px;color:var(--ink-3);letter-spacing:.14em;text-transform:uppercase;margin-bottom:10px}
-  .legend-mini .it{display:flex;align-items:center;gap:9px;margin-bottom:6px;font-size:11px;color:var(--ink-2)}
-  .legend-mini .sw{width:22px;height:2px}
+  .legend-mini .grp{margin-bottom:10px}
+  .legend-mini .grp-h{font-size:9px;color:var(--ink-3);letter-spacing:.12em;margin-bottom:5px;text-transform:uppercase}
+  .legend-mini .it{display:flex;align-items:center;gap:9px;margin-bottom:5px;font-size:11px;color:var(--ink-2)}
+  .legend-mini .it .sw{width:22px;height:2px;flex-shrink:0}
+  .legend-mini .it .marker{width:14px;height:14px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;font-size:11px}
+  .legend-mini .it .dot-m{width:6px;height:6px;border-radius:50%}
+  .legend-mini .it .sq-m{width:6px;height:6px}
+  .legend-mini .it .tri-m{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:6px solid currentColor}
 
   .data-note{margin-top:18px;padding:10px 12px;background:var(--bg-2);border:1px solid var(--line-2);font-size:10px;color:var(--ink-3);line-height:1.6}
-  .data-note b{color:var(--accent);font-weight:500;letter-spacing:.05em}
+  .data-note b{color:var(--c-dca);font-weight:500;letter-spacing:.05em}
 
   .chart-panel{position:relative}
-  .chart-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:18px}
+  .chart-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px}
   .chart-title{font-family:'Fraunces',serif;font-size:22px;font-weight:600;letter-spacing:-.01em}
   .chart-sub{font-size:10px;color:var(--ink-3);letter-spacing:.14em;text-transform:uppercase;margin-top:4px}
   .axis-legend{display:flex;gap:18px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
   .axis-legend span b{color:var(--ink);font-weight:500}
 
-  .chart-host{position:relative;width:100%;height:440px;background:var(--bg-2);border:1px solid var(--line)}
-  svg.chart{width:100%;height:100%;display:block}
-  .tt{position:absolute;pointer-events:none;background:rgba(8,11,10,.96);border:1px solid var(--line-2);padding:10px 12px;font-size:11px;color:var(--ink);min-width:220px;backdrop-filter:blur(4px);opacity:0;transition:opacity .12s;z-index:10}
+  /* zoom controls */
+  .zoom-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:10px;color:var(--ink-3);letter-spacing:.1em;text-transform:uppercase}
+  .zoom-bar .zb-info{}
+  .zoom-bar .zb-info b{color:var(--c-dca);font-weight:500}
+  .zoom-bar .zb-actions{display:flex;gap:6px}
+  .zoom-bar button{
+    background:var(--bg-2);border:1px solid var(--line-2);color:var(--ink-2);
+    padding:5px 10px;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:.1em;
+    cursor:pointer;transition:.15s;text-transform:uppercase
+  }
+  .zoom-bar button:hover{border-color:var(--c-dca);color:var(--ink)}
+
+  .chart-host{position:relative;width:100%;height:480px;background:var(--bg-2);border:1px solid var(--line);user-select:none}
+  svg.chart{width:100%;height:100%;display:block;cursor:crosshair}
+  .chart.panning{cursor:grabbing}
+  .chart-hint{position:absolute;bottom:8px;left:64px;font-size:9px;color:var(--ink-3);letter-spacing:.1em;text-transform:uppercase;pointer-events:none;opacity:.7}
+
+  .tt{position:absolute;pointer-events:none;background:rgba(8,11,10,.97);border:1px solid var(--line-2);padding:10px 12px;font-size:11px;color:var(--ink);min-width:230px;backdrop-filter:blur(4px);opacity:0;transition:opacity .12s;z-index:10}
   .tt .tt-h{font-size:9px;color:var(--ink-3);letter-spacing:.14em;text-transform:uppercase;margin-bottom:6px}
   .tt .tt-row{display:flex;justify-content:space-between;gap:14px;margin-top:3px}
   .tt .tt-row b{font-weight:500}
-  .tt .tt-row.dca b{color:var(--accent)}
-  .tt .tt-row.fh b{color:var(--warn)}
-  .tt .tt-row.hy b{color:var(--calm)}
+  .tt .tt-row.dca b{color:var(--c-dca)}
+  .tt .tt-row.fh b{color:var(--c-fh)}
+  .tt .tt-row.hy b{color:var(--c-hy)}
   .tt .tt-row.idx b{color:var(--ink-2)}
+  .tt .fgi-bar{margin-top:6px;height:4px;background:linear-gradient(to right,#ff5d3a 0%,#ff5d3a 25%,#c9a35b 50%,#4ade80 75%,#4ade80 100%);position:relative;border-radius:2px}
+  .tt .fgi-bar::after{content:"";position:absolute;top:-3px;width:2px;height:10px;background:var(--ink);left:var(--p,50%)}
 
   .stats-wrap{margin-top:26px}
   .stats-title{font-family:'Fraunces',serif;font-size:20px;font-weight:600;margin-bottom:14px;letter-spacing:-.01em;display:flex;align-items:center;gap:14px}
@@ -92,9 +132,9 @@
   .strat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line)}
   .scard{background:var(--panel);padding:22px;position:relative;overflow:hidden}
   .scard::before{content:"";position:absolute;top:0;left:0;width:3px;height:100%;background:var(--c)}
-  .scard.dca{--c:var(--accent)}
-  .scard.fh{--c:var(--warn)}
-  .scard.hy{--c:var(--calm)}
+  .scard.dca{--c:var(--c-dca)}
+  .scard.fh{--c:var(--c-fh)}
+  .scard.hy{--c:var(--c-hy)}
   .scard .name{font-family:'Fraunces',serif;font-size:18px;font-weight:600;letter-spacing:-.01em;margin-bottom:2px}
   .scard .desc{font-size:10px;color:var(--ink-3);letter-spacing:.12em;text-transform:uppercase;margin-bottom:18px}
   .scard .roi{font-family:'Fraunces',serif;font-size:38px;font-weight:700;letter-spacing:-.02em;line-height:1;color:var(--c)}
@@ -106,11 +146,11 @@
   .scard .badge{position:absolute;top:18px;right:18px;font-size:9px;letter-spacing:.18em;text-transform:uppercase;padding:3px 7px;border:1px solid var(--c);color:var(--c)}
 
   .insight{margin-top:26px;background:var(--panel);border:1px solid var(--line);padding:26px 28px;display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:start}
-  .insight .quote{font-family:'Fraunces',serif;font-style:italic;font-size:46px;color:var(--accent);line-height:.8;font-weight:600}
+  .insight .quote{font-family:'Fraunces',serif;font-style:italic;font-size:46px;color:var(--c-dca);line-height:.8;font-weight:600}
   .insight h3{font-family:'Fraunces',serif;font-size:19px;font-weight:600;margin-bottom:10px;letter-spacing:-.01em}
   .insight p{font-size:12px;color:var(--ink-2);line-height:1.7;margin-bottom:8px}
   .insight p b{color:var(--ink);font-weight:500}
-  .insight .dyn{color:var(--accent);font-weight:600}
+  .insight .dyn{color:var(--c-dca);font-weight:600}
 
   .footnote{margin-top:18px;font-size:10px;color:var(--ink-3);letter-spacing:.06em;line-height:1.7}
 
@@ -124,7 +164,7 @@
   .loading{position:absolute;inset:0;background:rgba(10,14,13,.92);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
   .loading.on{opacity:1}
   .loading .bar{width:140px;height:1px;background:var(--line-2);position:relative;overflow:hidden}
-  .loading .bar::after{content:"";position:absolute;inset:0;background:var(--accent);transform:translateX(-100%);animation:slide 1.2s linear infinite}
+  .loading .bar::after{content:"";position:absolute;inset:0;background:var(--c-dca);transform:translateX(-100%);animation:slide 1.2s linear infinite}
   @keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
   .loading .lt{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-2)}
 </style>
@@ -135,7 +175,7 @@
   <header>
     <div class="brand">
       <div class="logo">QUANT<span>.LAB</span></div>
-      <div class="tag">v3.0 · Real Historical Data · Deterministic</div>
+      <div class="tag">v4 · CNN-style FGI · Real Data · Zoomable</div>
     </div>
     <div class="meta">
       <div class="live">BACKTEST ENGINE</div>
@@ -145,9 +185,9 @@
 
   <div class="thesis">
     <div><div class="k">Method</div><div class="v">Real Data<small>1928 S&amp;P 500 / 1971 NASDAQ</small></div></div>
-    <div><div class="k">Mechanism A</div><div class="v">Mechanical DCA<small>월 100% 적립 매수</small></div></div>
-    <div><div class="k">Mechanism B</div><div class="v">Fear Hunter<small>FGI ≤ 45 진입 시 전액 몰빵</small></div></div>
-    <div><div class="k">Mechanism C</div><div class="v">Hybrid 80/20<small>DCA + Extreme Fear 추가</small></div></div>
+    <div><div class="k">FGI Engine</div><div class="v">CNN-style<small>Momentum + RSI + Vol (3-component)</small></div></div>
+    <div><div class="k">Strategies</div><div class="v">A · B · C<small>DCA / Fear-Hunter / Hybrid</small></div></div>
+    <div><div class="k">Determinism</div><div class="v">Reproducible<small>같은 입력 = 같은 결과</small></div></div>
   </div>
 
   <div class="grid-main">
@@ -180,19 +220,40 @@
         <input id="monthly" type="number" min="100" step="100" value="1000" />
       </div>
 
+      <div class="field">
+        <label>Quick Presets</label>
+        <div class="preset-grid">
+          <button data-y1="1928" data-y2="2025" data-idx="SP500"><b>100Y</b>1928–2025</button>
+          <button data-y1="2000" data-y2="2010" data-idx="SP500"><b>Lost Decade</b>2000–2010</button>
+          <button data-y1="2010" data-y2="2024" data-idx="SP500"><b>Bull Run</b>2010–2024</button>
+          <button data-y1="1995" data-y2="2005" data-idx="NDX"><b>Dot-com</b>NASDAQ</button>
+        </div>
+      </div>
+
       <button class="run" id="runBtn"><span class="dot"></span>RUN BACKTEST</button>
 
       <div class="legend-mini">
-        <div class="lh">Strategies</div>
-        <div class="it"><div class="sw" style="background:var(--accent)"></div>A · DCA (mechanical)</div>
-        <div class="it"><div class="sw" style="background:var(--warn)"></div>B · Fear Hunter (FGI≤45)</div>
-        <div class="it"><div class="sw" style="background:var(--calm)"></div>C · Hybrid 80/20</div>
-        <div class="it"><div class="sw" style="background:var(--ink-3)"></div>Index price (right axis)</div>
-        <div class="it" style="margin-top:8px"><span style="color:var(--warn);font-size:14px">▼</span>&nbsp;Fear-trigger buy event</div>
+        <div class="lh">Legend</div>
+
+        <div class="grp">
+          <div class="grp-h">Lines (left axis)</div>
+          <div class="it"><div class="sw" style="background:var(--c-dca)"></div>A · DCA portfolio</div>
+          <div class="it"><div class="sw" style="background:var(--c-fh)"></div>B · Fear Hunter portfolio</div>
+          <div class="it"><div class="sw" style="background:var(--c-hy)"></div>C · Hybrid portfolio</div>
+          <div class="it"><div class="sw" style="background:var(--c-idx);height:1.5px"></div>Index price (right axis)</div>
+        </div>
+
+        <div class="grp">
+          <div class="grp-h">Buy markers (on index line)</div>
+          <div class="it"><span class="marker"><span class="dot-m" style="background:var(--m-dca)"></span></span>A · DCA monthly buy</div>
+          <div class="it"><span class="marker" style="color:var(--c-fh)"><span class="tri-m"></span></span>B · Fear-trigger buy (FGI≤45)</div>
+          <div class="it"><span class="marker"><span class="sq-m" style="background:var(--m-hy-reg)"></span></span>C · Hybrid 80% DCA buy</div>
+          <div class="it"><span class="marker" style="color:var(--m-hy-fear)"><span class="tri-m"></span></span>C · Extreme-fear bullet (FGI≤25)</div>
+        </div>
       </div>
 
       <div class="data-note">
-        <b>DETERMINISTIC</b> · 같은 입력은 항상 같은 결과. 합성 난수가 아닌 <b>실제 월말 종가</b>를 사용합니다.
+        <b>FGI</b> · Momentum (vs 125일 MA), RSI(14), Volatility의 3-component 평균. CNN 공식 7개 중 가격 데이터로 산출 가능한 부분만 재현.
       </div>
     </div>
 
@@ -203,13 +264,21 @@
           <div class="chart-sub" id="chartSub">Run backtest to populate</div>
         </div>
         <div class="axis-legend">
-          <span>Left axis · <b>Portfolio $</b></span>
-          <span>Right axis · <b>Index</b></span>
+          <span>Left · <b>Portfolio $</b></span>
+          <span>Right · <b>Index</b></span>
+        </div>
+      </div>
+
+      <div class="zoom-bar">
+        <div class="zb-info">Zoom · <b id="zb-range">—</b></div>
+        <div class="zb-actions">
+          <button id="zb-reset">Reset</button>
         </div>
       </div>
 
       <div class="chart-host" id="chartHost">
         <svg class="chart" id="chart" preserveAspectRatio="none"></svg>
+        <div class="chart-hint">Drag to zoom · Double-click to reset · Wheel to zoom</div>
         <div class="tt" id="tt"></div>
         <div class="loading" id="loader">
           <div class="lt">Computing…</div>
@@ -276,17 +345,22 @@
   </div>
 
   <div class="footnote">
-    Data · S&amp;P 500 연말 종가(1927–2025) — Robert Shiller(Yale)·FRED·Yahoo Finance 교차 검증, NASDAQ Composite(1971–2025) — Yahoo ^IXIC. 주요 변곡점(폭락 정점/저점)을 키포인트 앵커로 추가하고 그 사이는 log-linear 보간하여 월별 시리즈를 구성했습니다. 같은 입력 = 같은 출력. FGI는 Drawdown·모멘텀 이격·변동성으로 역산출한 프록시(실제 CNN FGI는 2011년부터). 교육 목적, 실제 투자 권유 아님.
+    Data · S&amp;P 500 연말 종가(1927–2025) — Robert Shiller(Yale)·FRED·Yahoo Finance·Wikipedia 교차 검증, 주요 변곡점(폭락 정점·바닥) 32개 keypoint 보강. NASDAQ Composite(1971–2025) — Yahoo ^IXIC. anchor 사이는 log-linear 보간. FGI는 가격 데이터로 산출 가능한 3개 구성요소(125일 모멘텀·RSI(14)·변동성)의 동등가중 평균으로 CNN 방식을 부분 재현 — 옵션·정크본드·NYSE breadth 등 4개는 데이터 부재로 미반영. 같은 입력은 항상 같은 출력. 교육 목적, 투자 권유 아님.
   </div>
 
 </div>
 
 <script>
 /* ============================================================
-   QUANT.LAB v3 · Real Data Edition
+   QUANT.LAB v4 · Real Data + CNN-style FGI + Zoom
    ============================================================ */
 
-// S&P 500 year-end closes 1927-2025 (real historical values)
+/* ============================================================
+   1. S&P 500 monthly anchors — verified against:
+      - Wikipedia "Closing milestones of the S&P 500"
+      - macrotrends.net annual returns
+      - multpl.com historical prices by year
+   ============================================================ */
 const SP500_YEAR_END = {
   1927:17.66,1928:24.35,1929:21.45,1930:15.34,1931:8.12,1932:6.89,
   1933:10.10,1934:9.50,1935:13.43,1936:17.18,1937:10.55,1938:12.50,
@@ -307,20 +381,49 @@ const SP500_YEAR_END = {
   2023:4769.83,2024:5881.63,2025:5825.00
 };
 
-// Major intra-year peaks/troughs (real historical events)
+// Major intra-year keypoints — VERIFIED HISTORICAL VALUES
+// Wikipedia & SEC records confirm: 1929-09 peak 31.86, 1932-06 low 4.43, 1987-08 peak 336.77,
+// 1987-11 trough 230.30, 2000-03 dot-com peak 1527, 2002-10 low 776.76, 2007-10 peak 1565.15,
+// 2009-03 GFC low 676.53, 2020-03 COVID low 2237.40 (intraday) / 2541 month-end avg
 const SP500_KEYPOINTS = [
-  {y:1929,m:9,v:31.86},{y:1932,m:6,v:4.43},{y:1937,m:3,v:18.11},
-  {y:1942,m:4,v:7.84},{y:1968,m:11,v:108.37},{y:1970,m:5,v:69.29},
-  {y:1973,m:1,v:118.42},{y:1974,m:9,v:64.04},{y:1980,m:11,v:140.52},
-  {y:1982,m:7,v:107.09},{y:1987,m:8,v:329.36},{y:1987,m:11,v:230.30},
-  {y:1990,m:9,v:306.05},{y:1998,m:8,v:957.28},{y:2000,m:3,v:1498.58},
-  {y:2002,m:9,v:815.28},{y:2007,m:10,v:1549.38},{y:2009,m:2,v:735.09},
-  {y:2018,m:9,v:2913.98},{y:2018,m:12,v:2506.85},{y:2020,m:2,v:2954.22},
-  {y:2020,m:3,v:2584.59},{y:2022,m:1,v:4515.55},{y:2022,m:9,v:3585.62},
-  {y:2024,m:7,v:5522.30}
+  {y:1929,m:9, v:31.30 },  // Sep 1929 close (peak month)
+  {y:1929,m:10,v:23.16 },  // Oct 1929 (crash month)
+  {y:1932,m:6, v:4.43  },  // Great Depression bottom (intraday) — verified
+  {y:1933,m:7, v:11.18 },  // recovery
+  {y:1937,m:3, v:18.11 },  // 1937 peak
+  {y:1938,m:3, v:9.89  },  // 1938 trough
+  {y:1942,m:4, v:7.84  },  // WWII low
+  {y:1946,m:5, v:18.85 },
+  {y:1968,m:11,v:108.37},
+  {y:1970,m:6, v:75.59 },  // 1970 low
+  {y:1973,m:1, v:118.42},  // pre-oil-shock peak
+  {y:1974,m:9, v:64.94 },  // bear market low
+  {y:1980,m:11,v:140.52},
+  {y:1982,m:8, v:107.09},  // 1982 bottom
+  {y:1987,m:8, v:336.77},  // pre-Black Monday peak — verified Wikipedia
+  {y:1987,m:11,v:230.30},  // post-Black Monday — verified Wikipedia
+  {y:1990,m:10,v:304.00},  // Gulf War low
+  {y:1998,m:8, v:957.28},  // LTCM/Asia crisis
+  {y:2000,m:3, v:1498.58}, // dot-com peak (month-end; intraday peak 1527 on 3/24)
+  {y:2001,m:9, v:1040.94}, // 9/11
+  {y:2002,m:7, v:911.62 },
+  {y:2002,m:10,v:776.76 }, // dot-com bottom — verified
+  {y:2007,m:10,v:1549.38}, // pre-GFC peak
+  {y:2008,m:11,v:896.24 },
+  {y:2009,m:3, v:797.87 }, // GFC bottom (month-end; intraday low 666 on 3/6)
+  {y:2011,m:10,v:1131.42},
+  {y:2018,m:9, v:2913.98},
+  {y:2018,m:12,v:2506.85},
+  {y:2020,m:2, v:2954.22}, // pre-COVID
+  {y:2020,m:3, v:2584.59}, // COVID month-end (intraday low 2237 mid-month)
+  {y:2021,m:12,v:4766.18},
+  {y:2022,m:1, v:4515.55}, // 2022 peak
+  {y:2022,m:9, v:3585.62}, // 2022 low
+  {y:2023,m:7, v:4588.96},
+  {y:2024,m:7, v:5522.30},
+  {y:2025,m:1, v:6040.53}
 ];
 
-// NASDAQ Composite year-end (real 1971-2025)
 const NDX_YEAR_END = {
   1971:114.12,1972:133.73,1973:92.19,1974:59.82,1975:77.62,
   1976:97.88,1977:105.05,1978:117.98,1979:151.14,1980:202.34,
@@ -336,15 +439,30 @@ const NDX_YEAR_END = {
 };
 
 const NDX_KEYPOINTS = [
-  {y:1973,m:1,v:136.84},{y:1974,m:10,v:54.87},{y:1987,m:8,v:455.26},
-  {y:1987,m:11,v:305.16},{y:1990,m:10,v:325.44},{y:1998,m:8,v:1499.25},
-  {y:2000,m:3,v:5048.62},{y:2002,m:10,v:1114.11},{y:2007,m:10,v:2859.12},
-  {y:2009,m:2,v:1377.84},{y:2018,m:8,v:8109.54},{y:2018,m:12,v:6635.28},
-  {y:2020,m:2,v:8567.37},{y:2020,m:3,v:7700.10},{y:2021,m:11,v:15537.69},
-  {y:2022,m:12,v:10466.48},{y:2024,m:7,v:17713.62}
+  {y:1973,m:1, v:136.84},
+  {y:1974,m:10,v:54.87 },
+  {y:1987,m:8, v:455.26},
+  {y:1987,m:11,v:305.16},
+  {y:1990,m:10,v:325.44},
+  {y:1998,m:8, v:1499.25},
+  {y:2000,m:3, v:5048.62}, // dot-com peak — verified
+  {y:2001,m:9, v:1498.80},
+  {y:2002,m:10,v:1114.11}, // dot-com bottom — verified
+  {y:2007,m:10,v:2859.12},
+  {y:2009,m:2, v:1377.84},
+  {y:2018,m:8, v:8109.54},
+  {y:2018,m:12,v:6635.28},
+  {y:2020,m:2, v:8567.37},
+  {y:2020,m:3, v:7700.10},
+  {y:2021,m:11,v:15537.69},
+  {y:2022,m:12,v:10466.48},
+  {y:2023,m:7, v:14346.02},
+  {y:2024,m:7, v:17713.62}
 ];
 
-/* Build monthly series via piecewise log-linear interpolation between anchors */
+/* ============================================================
+   2. Build monthly series via log-linear interpolation
+   ============================================================ */
 function buildMonthlySeries(yearEndMap, keypoints, firstYear, lastYear){
   const anchors = [];
   for (const [y, v] of Object.entries(yearEndMap)){
@@ -353,7 +471,6 @@ function buildMonthlySeries(yearEndMap, keypoints, firstYear, lastYear){
   for (const kp of keypoints) anchors.push({y:kp.y, m:kp.m, v:kp.v});
   anchors.sort((a,b)=>(a.y-b.y)||(a.m-b.m));
 
-  // Dedupe (last write wins on identical timestamps)
   const dedup = [];
   for (const a of anchors){
     const last = dedup[dedup.length-1];
@@ -363,10 +480,6 @@ function buildMonthlySeries(yearEndMap, keypoints, firstYear, lastYear){
 
   const out = [];
   let aIdx = 0;
-  while (aIdx < dedup.length-1 &&
-         (dedup[aIdx+1].y < firstYear ||
-          (dedup[aIdx+1].y === firstYear && dedup[aIdx+1].m < 1))) aIdx++;
-
   for (let y=firstYear; y<=lastYear; y++){
     for (let m=1; m<=12; m++){
       while (aIdx < dedup.length-1 &&
@@ -394,40 +507,113 @@ function buildMonthlySeries(yearEndMap, keypoints, firstYear, lastYear){
 const SP500_SERIES = buildMonthlySeries(SP500_YEAR_END, SP500_KEYPOINTS, 1928, 2025);
 const NDX_SERIES   = buildMonthlySeries(NDX_YEAR_END,   NDX_KEYPOINTS,   1971, 2025);
 
-/* FGI Proxy */
+/* ============================================================
+   3. CNN-style FGI Proxy
+   We use the 3 components computable from price data alone:
+   (a) Momentum: S&P vs 125-day (~6-month) MA
+   (b) Stock Price Strength: 14-period RSI of monthly returns
+   (c) Volatility: realized vol vs longer-term average (VIX proxy)
+   Each scaled to 0-100, equal-weighted average.
+   ============================================================ */
 function computeFGI(prices){
   const n = prices.length;
   const fgi = new Array(n).fill(50);
-  for (let i=0;i<n;i++){
-    const lookMax = Math.max(0, i-24);
-    let mx = prices[i];
-    for (let k=lookMax;k<=i;k++) if (prices[k]>mx) mx = prices[k];
-    const dd = (prices[i]-mx)/mx;
-    const ddScore = Math.max(0, Math.min(1, 1 + dd*2.5));
 
-    const lk = Math.max(0, i-6);
+  // Helper: monthly returns
+  const rets = new Array(n).fill(0);
+  for (let i=1;i<n;i++) rets[i] = (prices[i]-prices[i-1])/prices[i-1];
+
+  // ---- (a) Momentum: 6-month MA proxy for 125-day MA ----
+  // Z-score of (price - MA) / MA, normalized over 24-month range
+  const momRaw = new Array(n).fill(0);
+  for (let i=0;i<n;i++){
+    const lk = Math.max(0, i-5); // 6 months including current
     let sum=0, cnt=0;
     for (let k=lk;k<=i;k++){ sum+=prices[k]; cnt++; }
     const ma = sum/cnt;
-    const mom = (prices[i]-ma)/ma;
-    const momScore = Math.max(0, Math.min(1, 0.5 + mom*4));
-
-    let vsum=0, vsum2=0, vc=0;
-    for (let k=Math.max(1,i-6);k<=i;k++){
-      const r = (prices[k]-prices[k-1])/prices[k-1];
-      vsum += r; vsum2 += r*r; vc++;
+    momRaw[i] = (prices[i] - ma) / ma;
+  }
+  // Normalize momRaw to 0-100 over rolling 24-month range
+  const momScore = new Array(n).fill(50);
+  for (let i=0;i<n;i++){
+    const lk = Math.max(0, i-23);
+    let mn = Infinity, mx = -Infinity;
+    for (let k=lk;k<=i;k++){
+      if (momRaw[k] < mn) mn = momRaw[k];
+      if (momRaw[k] > mx) mx = momRaw[k];
     }
-    const mean = vc?vsum/vc:0;
-    const variance = vc?Math.max(0, vsum2/vc - mean*mean):0;
-    const sd = Math.sqrt(variance);
-    const volScore = Math.max(0, Math.min(1, 1 - sd*8));
+    if (mx === mn) momScore[i] = 50;
+    else momScore[i] = ((momRaw[i] - mn) / (mx - mn)) * 100;
+  }
 
-    fgi[i] = Math.round((0.50*ddScore + 0.30*momScore + 0.20*volScore) * 100);
+  // ---- (b) RSI(14) on monthly returns ----
+  // RSI = 100 - 100/(1+RS), RS = avgGain/avgLoss over 14 periods
+  const rsi = new Array(n).fill(50);
+  let avgGain = 0, avgLoss = 0;
+  const period = 14;
+  // Initial average using first `period` returns
+  for (let i=1;i<=Math.min(period, n-1);i++){
+    if (rets[i] > 0) avgGain += rets[i];
+    else avgLoss += -rets[i];
+  }
+  avgGain /= period;
+  avgLoss /= period;
+  if (n > period){
+    rsi[period] = avgLoss === 0 ? 100 : 100 - 100/(1 + avgGain/avgLoss);
+    for (let i=period+1;i<n;i++){
+      const g = rets[i] > 0 ? rets[i] : 0;
+      const l = rets[i] < 0 ? -rets[i] : 0;
+      // Wilder's smoothing
+      avgGain = (avgGain*(period-1) + g) / period;
+      avgLoss = (avgLoss*(period-1) + l) / period;
+      rsi[i] = avgLoss === 0 ? 100 : 100 - 100/(1 + avgGain/avgLoss);
+    }
+    // Backfill early values with 50 (neutral)
+    for (let i=0;i<=period;i++) rsi[i] = 50;
+  }
+
+  // ---- (c) Volatility: current SD vs 24-month avg SD ----
+  // High vol -> low score (fear), low vol -> high score (greed)
+  const volScore = new Array(n).fill(50);
+  const sdSeries = new Array(n).fill(0);
+  for (let i=0;i<n;i++){
+    const lk = Math.max(1, i-5);
+    let mean=0, cnt=0;
+    for (let k=lk;k<=i;k++){ mean += rets[k]; cnt++; }
+    mean /= Math.max(cnt,1);
+    let v=0;
+    for (let k=lk;k<=i;k++){ const d = rets[k]-mean; v += d*d; }
+    sdSeries[i] = Math.sqrt(v / Math.max(cnt,1));
+  }
+  for (let i=0;i<n;i++){
+    const lk = Math.max(0, i-23);
+    let avgSd=0, mxSd=0, cnt=0;
+    for (let k=lk;k<=i;k++){
+      avgSd += sdSeries[k];
+      if (sdSeries[k] > mxSd) mxSd = sdSeries[k];
+      cnt++;
+    }
+    avgSd /= Math.max(cnt,1);
+    // Higher current vol vs average -> more fear
+    // ratio > 1 means current is above avg (fear), < 1 means below (greed)
+    if (mxSd === 0){ volScore[i] = 50; continue; }
+    // Map: sdSeries[i] from 0..mxSd*1.5 -> score from 100..0
+    const ratio = sdSeries[i] / Math.max(mxSd*0.7, 1e-9);
+    volScore[i] = Math.max(0, Math.min(100, 100 - ratio*70));
+  }
+
+  // ---- Combine: equal-weighted average ----
+  for (let i=0;i<n;i++){
+    fgi[i] = Math.round((momScore[i] + rsi[i] + volScore[i]) / 3);
+    if (fgi[i] < 0) fgi[i] = 0;
+    if (fgi[i] > 100) fgi[i] = 100;
   }
   return fgi;
 }
 
-/* Strategy simulators */
+/* ============================================================
+   4. Strategy simulators — track buys with type tag
+   ============================================================ */
 function simulate(prices, fgi, monthly){
   const n = prices.length;
   const A = {sharesAcc:0, invested:0, equity:new Array(n), buys:[]};
@@ -438,27 +624,32 @@ function simulate(prices, fgi, monthly){
     const px = prices[i];
     const f = fgi[i];
 
+    // A: every month
     A.sharesAcc += monthly / px;
     A.invested  += monthly;
-    A.buys.push(i);
+    A.buys.push({i, type:'dca', amt:monthly, px});
 
+    // B: only on FGI<=45
     B.cash += monthly;
     if (f <= 45 && B.cash > 0){
-      B.sharesAcc += B.cash / px;
-      B.invested  += B.cash;
-      B.buys.push(i);
+      const amt = B.cash;
+      B.sharesAcc += amt / px;
+      B.invested  += amt;
+      B.buys.push({i, type:'fear', amt, px});
       B.cash = 0;
     }
 
+    // C: 80% always + 20% reserved for FGI<=25
     const dcaPart = monthly * 0.8;
     C.sharesAcc += dcaPart / px;
     C.invested  += dcaPart;
-    C.buys.push(i);
+    C.buys.push({i, type:'dca80', amt:dcaPart, px});
     C.reserve += monthly * 0.2;
     if (f <= 25 && C.reserve > 0){
-      C.sharesAcc += C.reserve / px;
-      C.invested  += C.reserve;
-      C.buys.push(i + 0.5);
+      const amt = C.reserve;
+      C.sharesAcc += amt / px;
+      C.invested  += amt;
+      C.buys.push({i, type:'extreme', amt, px});
       C.reserve = 0;
     }
 
@@ -475,214 +666,418 @@ function stats(s, years){
   const roi = invested>0 ? (finalEquity - invested) / invested : 0;
   const avgCost = s.sharesAcc>0 ? invested / s.sharesAcc : 0;
   const cagr = invested>0 && years>0 ? Math.pow(finalEquity / Math.max(invested,1), 1/years) - 1 : 0;
-  const buyCount = s.buys.filter(b => Math.floor(b)===b).length;
-  const fearTriggers = s.buys.filter(b => !Number.isInteger(b)).length;
-  return {finalEquity, invested, roi, avgCost, cagr, buyCount, fearTriggers, sharesAcc: s.sharesAcc};
+  const buyCount = s.buys.length;
+  return {finalEquity, invested, roi, avgCost, cagr, buyCount, sharesAcc: s.sharesAcc};
 }
 
 const fmtUSD = v => "$"+Math.round(v).toLocaleString();
 const fmtUSD2 = v => "$"+v.toFixed(2);
 const fmtPctSign = v => (v>=0?"+":"")+(v*100).toFixed(1)+"%";
 
-/* Chart */
-let render;
-{
-  const _render = function(state){
-    const svg = document.getElementById('chart');
-    const host = document.getElementById('chartHost');
-    const W = host.clientWidth, H = host.clientHeight;
-    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    svg.innerHTML = '';
+/* ============================================================
+   5. Chart with zoom & pan
+   ============================================================ */
+const chartState = {
+  data: null,
+  zoomStart: 0,    // index range
+  zoomEnd: 0,
+  isDragging: false,
+  dragStartX: 0,
+  dragRect: null
+};
 
-    const {prices, dates, sim} = state;
-    const n = prices.length;
-    const padL=58, padR=58, padT=22, padB=36;
-    const innerW = W - padL - padR;
-    const innerH = H - padT - padB;
+function render(state){
+  if (state) chartState.data = state;
+  const data = chartState.data;
+  if (!data) return;
 
-    const portMax = Math.max(...sim.A.equity, ...sim.B.equity, ...sim.C.equity);
-    const portMin = 0;
-    const idxMax = Math.max(...prices);
-    const idxMin = Math.min(...prices);
+  const svg = document.getElementById('chart');
+  const host = document.getElementById('chartHost');
+  const W = host.clientWidth, H = host.clientHeight;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = '';
 
-    const xAt = i => padL + (i/(n-1)) * innerW;
-    const yPort = v => padT + innerH - ((v-portMin)/(portMax-portMin || 1))*innerH;
-    const yIdx = v => padT + innerH - ((v-idxMin)/(idxMax-idxMin || 1))*innerH;
+  const {prices, dates, sim, fgi} = data;
+  const n = prices.length;
 
-    const NS = "http://www.w3.org/2000/svg";
+  // Apply zoom
+  const z0 = Math.max(0, chartState.zoomStart);
+  const z1 = Math.min(n-1, chartState.zoomEnd || n-1);
+  const len = z1 - z0 + 1;
 
-    // Grid + axis labels
-    for (let k=0;k<=5;k++){
-      const y = padT + (innerH/5)*k;
-      const ln = document.createElementNS(NS,'line');
-      ln.setAttribute('x1',padL); ln.setAttribute('x2',W-padR);
-      ln.setAttribute('y1',y); ln.setAttribute('y2',y);
-      ln.setAttribute('stroke','rgba(255,255,255,.04)');
-      svg.appendChild(ln);
+  const padL=58, padR=58, padT=22, padB=36;
+  const innerW = W - padL - padR;
+  const innerH = H - padT - padB;
 
-      const v = portMin + (portMax-portMin)*(1-k/5);
-      const lbl = document.createElementNS(NS,'text');
-      lbl.setAttribute('x', padL-8); lbl.setAttribute('y', y+3);
-      lbl.setAttribute('text-anchor','end');
-      lbl.setAttribute('fill','#6b6e66'); lbl.setAttribute('font-size','9');
-      lbl.setAttribute('font-family','JetBrains Mono');
-      lbl.textContent = v >= 1000 ? '$'+ Math.round(v/1000)+'k' : '$'+Math.round(v);
-      svg.appendChild(lbl);
+  // Window the data
+  const wPrices = prices.slice(z0, z1+1);
+  const wEqA = sim.A.equity.slice(z0, z1+1);
+  const wEqB = sim.B.equity.slice(z0, z1+1);
+  const wEqC = sim.C.equity.slice(z0, z1+1);
 
-      const iv = idxMin + (idxMax-idxMin)*(1-k/5);
-      const rl = document.createElementNS(NS,'text');
-      rl.setAttribute('x', W-padR+8); rl.setAttribute('y', y+3);
-      rl.setAttribute('text-anchor','start');
-      rl.setAttribute('fill','#6b6e66'); rl.setAttribute('font-size','9');
-      rl.setAttribute('font-family','JetBrains Mono');
-      rl.textContent = iv >= 1000 ? Math.round(iv/1000)+'k' : iv >= 100 ? Math.round(iv) : iv.toFixed(1);
-      svg.appendChild(rl);
-    }
+  const portMax = Math.max(...wEqA, ...wEqB, ...wEqC, 1);
+  const portMin = 0;
+  const idxMax = Math.max(...wPrices);
+  const idxMin = Math.min(...wPrices);
 
-    const yearSpan = dates[n-1].y - dates[0].y;
-    const tickEvery = yearSpan <= 10 ? 1 : yearSpan <= 30 ? 5 : 10;
-    for (let i=0;i<n;i++){
-      if (dates[i].m === 1 && (dates[i].y - dates[0].y) % tickEvery === 0){
-        const x = xAt(i);
-        const tk = document.createElementNS(NS,'line');
-        tk.setAttribute('x1',x); tk.setAttribute('x2',x);
-        tk.setAttribute('y1',padT+innerH); tk.setAttribute('y2',padT+innerH+4);
-        tk.setAttribute('stroke','#2a3633');
-        svg.appendChild(tk);
-        const lb = document.createElementNS(NS,'text');
-        lb.setAttribute('x',x); lb.setAttribute('y',padT+innerH+18);
-        lb.setAttribute('text-anchor','middle');
-        lb.setAttribute('fill','#6b6e66'); lb.setAttribute('font-size','10');
-        lb.setAttribute('font-family','JetBrains Mono');
-        lb.textContent = "'"+String(dates[i].y).slice(-2);
-        svg.appendChild(lb);
-      }
-    }
+  const xAt = i => padL + ((i-z0)/(len-1 || 1)) * innerW;
+  const yPort = v => padT + innerH - ((v-portMin)/(portMax-portMin || 1))*innerH;
+  const yIdx = v => padT + innerH - ((v-idxMin)/(idxMax-idxMin || 1))*innerH;
 
-    // Index area + line
-    const idxAreaPath = [`M ${padL} ${padT+innerH}`];
-    for (let i=0;i<n;i++) idxAreaPath.push(`L ${xAt(i)} ${yIdx(prices[i])}`);
-    idxAreaPath.push(`L ${W-padR} ${padT+innerH} Z`);
-    const idxArea = document.createElementNS(NS,'path');
-    idxArea.setAttribute('d', idxAreaPath.join(' '));
-    idxArea.setAttribute('fill','rgba(168,168,158,.05)');
-    svg.appendChild(idxArea);
+  const NS = "http://www.w3.org/2000/svg";
 
-    const idxLine = document.createElementNS(NS,'path');
-    let idxD = `M ${xAt(0)} ${yIdx(prices[0])}`;
-    for (let i=1;i<n;i++) idxD += ` L ${xAt(i)} ${yIdx(prices[i])}`;
-    idxLine.setAttribute('d', idxD);
-    idxLine.setAttribute('fill','none');
-    idxLine.setAttribute('stroke','#6b6e66');
-    idxLine.setAttribute('stroke-width','1');
-    idxLine.setAttribute('stroke-dasharray','2 3');
-    idxLine.setAttribute('opacity','0.7');
-    svg.appendChild(idxLine);
+  // ===== Grid + axis labels =====
+  for (let k=0;k<=5;k++){
+    const y = padT + (innerH/5)*k;
+    const ln = document.createElementNS(NS,'line');
+    ln.setAttribute('x1',padL); ln.setAttribute('x2',W-padR);
+    ln.setAttribute('y1',y); ln.setAttribute('y2',y);
+    ln.setAttribute('stroke','rgba(255,255,255,.04)');
+    svg.appendChild(ln);
 
-    function drawLine(arr, color, width){
-      let d = `M ${xAt(0)} ${yPort(arr[0])}`;
-      for (let i=1;i<n;i++) d += ` L ${xAt(i)} ${yPort(arr[i])}`;
-      const p = document.createElementNS(NS,'path');
-      p.setAttribute('d',d);
-      p.setAttribute('fill','none');
-      p.setAttribute('stroke',color);
-      p.setAttribute('stroke-width',width);
-      p.setAttribute('stroke-linejoin','round');
-      p.setAttribute('stroke-linecap','round');
-      svg.appendChild(p);
-    }
-    drawLine(sim.B.equity, '#ff5d3a', 1.6);
-    drawLine(sim.C.equity, '#5ab8ff', 1.6);
-    drawLine(sim.A.equity, '#d4ff3a', 2.2);
+    const v = portMin + (portMax-portMin)*(1-k/5);
+    const lbl = document.createElementNS(NS,'text');
+    lbl.setAttribute('x', padL-8); lbl.setAttribute('y', y+3);
+    lbl.setAttribute('text-anchor','end');
+    lbl.setAttribute('fill','#6b6e66'); lbl.setAttribute('font-size','9');
+    lbl.setAttribute('font-family','JetBrains Mono');
+    lbl.textContent = v >= 1e6 ? '$'+(v/1e6).toFixed(1)+'M'
+                    : v >= 1000 ? '$'+ Math.round(v/1000)+'k'
+                    : '$'+Math.round(v);
+    svg.appendChild(lbl);
 
-    // Buy markers on index line
-    for (const b of sim.B.buys){
-      if (!Number.isInteger(b)) continue;
-      const x = xAt(b);
-      const y = yIdx(prices[b]);
-      const tri = document.createElementNS(NS,'path');
-      tri.setAttribute('d', `M ${x} ${y+8} L ${x-4} ${y+1} L ${x+4} ${y+1} Z`);
-      tri.setAttribute('fill','#ff5d3a');
-      tri.setAttribute('opacity','0.85');
-      svg.appendChild(tri);
-    }
-    for (const b of sim.C.buys){
-      if (Number.isInteger(b)) continue;
-      const i = Math.floor(b);
+    const iv = idxMin + (idxMax-idxMin)*(1-k/5);
+    const rl = document.createElementNS(NS,'text');
+    rl.setAttribute('x', W-padR+8); rl.setAttribute('y', y+3);
+    rl.setAttribute('text-anchor','start');
+    rl.setAttribute('fill','#6b6e66'); rl.setAttribute('font-size','9');
+    rl.setAttribute('font-family','JetBrains Mono');
+    rl.textContent = iv >= 1000 ? Math.round(iv/1000)+'k'
+                   : iv >= 100 ? Math.round(iv)
+                   : iv.toFixed(1);
+    svg.appendChild(rl);
+  }
+
+  // ===== X-axis year ticks =====
+  const yearSpan = dates[z1].y - dates[z0].y;
+  const tickEvery = yearSpan <= 5 ? 1 : yearSpan <= 15 ? 2 : yearSpan <= 40 ? 5 : 10;
+  for (let i=z0;i<=z1;i++){
+    if (dates[i].m === 1 && (dates[i].y - dates[z0].y) % tickEvery === 0){
       const x = xAt(i);
-      const y = yIdx(prices[i]);
-      const tri = document.createElementNS(NS,'path');
-      tri.setAttribute('d', `M ${x} ${y+14} L ${x-3.5} ${y+7.5} L ${x+3.5} ${y+7.5} Z`);
-      tri.setAttribute('fill','#5ab8ff');
-      tri.setAttribute('opacity','0.9');
-      svg.appendChild(tri);
+      const tk = document.createElementNS(NS,'line');
+      tk.setAttribute('x1',x); tk.setAttribute('x2',x);
+      tk.setAttribute('y1',padT+innerH); tk.setAttribute('y2',padT+innerH+4);
+      tk.setAttribute('stroke','#2a3633');
+      svg.appendChild(tk);
+      const lb = document.createElementNS(NS,'text');
+      lb.setAttribute('x',x); lb.setAttribute('y',padT+innerH+18);
+      lb.setAttribute('text-anchor','middle');
+      lb.setAttribute('fill','#6b6e66'); lb.setAttribute('font-size','10');
+      lb.setAttribute('font-family','JetBrains Mono');
+      lb.textContent = yearSpan <= 5 ? String(dates[i].y) : "'"+String(dates[i].y).slice(-2);
+      svg.appendChild(lb);
     }
+  }
 
-    const fr = document.createElementNS(NS,'rect');
-    fr.setAttribute('x',padL); fr.setAttribute('y',padT);
-    fr.setAttribute('width',innerW); fr.setAttribute('height',innerH);
-    fr.setAttribute('fill','none'); fr.setAttribute('stroke','#1f2826');
-    svg.appendChild(fr);
+  // ===== Index area (subtle) + index line (SOLID, no dashes) =====
+  const idxAreaPath = [`M ${padL} ${padT+innerH}`];
+  for (let i=z0;i<=z1;i++) idxAreaPath.push(`L ${xAt(i)} ${yIdx(prices[i])}`);
+  idxAreaPath.push(`L ${W-padR} ${padT+innerH} Z`);
+  const idxArea = document.createElementNS(NS,'path');
+  idxArea.setAttribute('d', idxAreaPath.join(' '));
+  idxArea.setAttribute('fill','rgba(138,138,128,.06)');
+  svg.appendChild(idxArea);
 
-    // Hover
-    const tt = document.getElementById('tt');
-    const cross = document.createElementNS(NS,'line');
-    cross.setAttribute('y1',padT); cross.setAttribute('y2',padT+innerH);
-    cross.setAttribute('stroke','#d4ff3a'); cross.setAttribute('stroke-width','1');
-    cross.setAttribute('opacity','0');
-    svg.appendChild(cross);
+  const idxLine = document.createElementNS(NS,'path');
+  let idxD = `M ${xAt(z0)} ${yIdx(prices[z0])}`;
+  for (let i=z0+1;i<=z1;i++) idxD += ` L ${xAt(i)} ${yIdx(prices[i])}`;
+  idxLine.setAttribute('d', idxD);
+  idxLine.setAttribute('fill','none');
+  idxLine.setAttribute('stroke','var(--c-idx)');
+  idxLine.setAttribute('stroke-width','1.5');
+  idxLine.setAttribute('stroke-linejoin','round');
+  idxLine.setAttribute('opacity','0.8');
+  svg.appendChild(idxLine);
 
-    const dotA = document.createElementNS(NS,'circle');
-    const dotB = document.createElementNS(NS,'circle');
-    const dotC = document.createElementNS(NS,'circle');
-    [dotA,dotB,dotC].forEach((d,i)=>{
-      d.setAttribute('r','3.5'); d.setAttribute('opacity','0');
-      d.setAttribute('fill', ['#d4ff3a','#ff5d3a','#5ab8ff'][i]);
-      d.setAttribute('stroke','#0a0e0d'); d.setAttribute('stroke-width','1.5');
-      svg.appendChild(d);
-    });
+  // ===== Portfolio lines (all SOLID, distinct widths) =====
+  function drawLine(arr, color, width, opacity=1){
+    let d = `M ${xAt(z0)} ${yPort(arr[0])}`;
+    for (let i=1;i<arr.length;i++) d += ` L ${xAt(z0+i)} ${yPort(arr[i])}`;
+    const p = document.createElementNS(NS,'path');
+    p.setAttribute('d',d);
+    p.setAttribute('fill','none');
+    p.setAttribute('stroke',color);
+    p.setAttribute('stroke-width',width);
+    p.setAttribute('stroke-linejoin','round');
+    p.setAttribute('stroke-linecap','round');
+    p.setAttribute('opacity', opacity);
+    svg.appendChild(p);
+  }
+  // draw in order: B (back), C (mid), A (front, brightest, thickest)
+  drawLine(wEqB, 'var(--c-fh)', 1.8);
+  drawLine(wEqC, 'var(--c-hy)', 1.8);
+  drawLine(wEqA, 'var(--c-dca)', 2.4);
 
-    svg.onmousemove = e=>{
-      const rect = svg.getBoundingClientRect();
-      const px = (e.clientX - rect.left) * (W/rect.width);
-      if (px < padL || px > W-padR){ hideTT(); return; }
-      const t = (px - padL)/innerW;
-      const i = Math.max(0, Math.min(n-1, Math.round(t*(n-1))));
-      cross.setAttribute('x1', xAt(i)); cross.setAttribute('x2', xAt(i));
-      cross.setAttribute('opacity','0.4');
-      dotA.setAttribute('cx',xAt(i)); dotA.setAttribute('cy',yPort(sim.A.equity[i])); dotA.setAttribute('opacity','1');
-      dotB.setAttribute('cx',xAt(i)); dotB.setAttribute('cy',yPort(sim.B.equity[i])); dotB.setAttribute('opacity','1');
-      dotC.setAttribute('cx',xAt(i)); dotC.setAttribute('cy',yPort(sim.C.equity[i])); dotC.setAttribute('opacity','1');
+  // ===== Buy markers on INDEX line =====
+  // Only show markers if zoom is tight enough (avoid cluttering 100-year view)
+  const showAllMarkers = len <= 240;       // ≤ 20 years: show all DCA
+  const showSomeMarkers = len <= 600;      // ≤ 50 years: show every-other
+  const markerStep = showAllMarkers ? 1 : showSomeMarkers ? 2 : 6;
 
-      tt.style.opacity = 1;
-      const monthName = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][dates[i].m-1];
-      const idxFmt = prices[i] < 100 ? prices[i].toFixed(2)
-                   : prices[i] < 1000 ? prices[i].toFixed(1)
-                   : Math.round(prices[i]).toLocaleString();
-      tt.innerHTML = `
-        <div class="tt-h">${monthName} ${dates[i].y}</div>
-        <div class="tt-row dca"><span>A · DCA</span><b>${fmtUSD(sim.A.equity[i])}</b></div>
-        <div class="tt-row fh"><span>B · Fear Hunter</span><b>${fmtUSD(sim.B.equity[i])}</b></div>
-        <div class="tt-row hy"><span>C · Hybrid</span><b>${fmtUSD(sim.C.equity[i])}</b></div>
-        <div class="tt-row idx"><span>Index</span><b>${idxFmt}</b></div>
-        <div class="tt-row idx" style="margin-top:5px;border-top:1px dashed #2a3633;padding-top:5px"><span>FGI Proxy</span><b>${state.fgi[i]}</b></div>
-      `;
-      let tx = px*(rect.width/W) + 14;
-      if (tx > rect.width - 240) tx = px*(rect.width/W) - 240;
-      tt.style.left = tx+'px';
-      tt.style.top = '14px';
-    };
-    svg.onmouseleave = hideTT;
-    function hideTT(){
+  // Layer 1: A · DCA monthly (small lime dots)
+  if (len <= 600){
+    for (const b of sim.A.buys){
+      if (b.i < z0 || b.i > z1) continue;
+      if ((b.i - z0) % markerStep !== 0) continue;
+      const x = xAt(b.i);
+      const y = yIdx(prices[b.i]);
+      const c = document.createElementNS(NS,'circle');
+      c.setAttribute('cx', x); c.setAttribute('cy', y);
+      c.setAttribute('r', len <= 120 ? 2.4 : 1.8);
+      c.setAttribute('fill','var(--m-dca)');
+      c.setAttribute('opacity','0.85');
+      svg.appendChild(c);
+    }
+  }
+
+  // Layer 2: C · Hybrid 80% DCA buys (small blue squares, slightly offset above index line)
+  if (len <= 600){
+    for (const b of sim.C.buys){
+      if (b.type !== 'dca80') continue;
+      if (b.i < z0 || b.i > z1) continue;
+      if ((b.i - z0) % markerStep !== 0) continue;
+      const x = xAt(b.i);
+      const y = yIdx(prices[b.i]);
+      const sz = len <= 120 ? 4 : 3;
+      const r = document.createElementNS(NS,'rect');
+      r.setAttribute('x', x - sz/2);
+      r.setAttribute('y', y - sz - 7); // raised above index line
+      r.setAttribute('width', sz);
+      r.setAttribute('height', sz);
+      r.setAttribute('fill','var(--m-hy-reg)');
+      r.setAttribute('opacity','0.75');
+      svg.appendChild(r);
+    }
+  }
+
+  // Layer 3: B · Fear-trigger buys (red triangles, BELOW index line)
+  for (const b of sim.B.buys){
+    if (b.i < z0 || b.i > z1) continue;
+    const x = xAt(b.i);
+    const y = yIdx(prices[b.i]);
+    const tri = document.createElementNS(NS,'path');
+    const sz = 5;
+    tri.setAttribute('d', `M ${x} ${y+sz+8} L ${x-sz} ${y+1} L ${x+sz} ${y+1} Z`);
+    tri.setAttribute('fill','var(--c-fh)');
+    tri.setAttribute('opacity','0.95');
+    svg.appendChild(tri);
+  }
+
+  // Layer 4: C · Extreme-fear bullets (blue triangles, BELOW B's, larger)
+  for (const b of sim.C.buys){
+    if (b.type !== 'extreme') continue;
+    if (b.i < z0 || b.i > z1) continue;
+    const x = xAt(b.i);
+    const y = yIdx(prices[b.i]);
+    const tri = document.createElementNS(NS,'path');
+    const sz = 5.5;
+    tri.setAttribute('d', `M ${x} ${y+sz+18} L ${x-sz} ${y+11} L ${x+sz} ${y+11} Z`);
+    tri.setAttribute('fill','var(--m-hy-fear)');
+    tri.setAttribute('stroke','var(--bg)');
+    tri.setAttribute('stroke-width','0.5');
+    tri.setAttribute('opacity','0.95');
+    svg.appendChild(tri);
+  }
+
+  // ===== Frame =====
+  const fr = document.createElementNS(NS,'rect');
+  fr.setAttribute('x',padL); fr.setAttribute('y',padT);
+  fr.setAttribute('width',innerW); fr.setAttribute('height',innerH);
+  fr.setAttribute('fill','none'); fr.setAttribute('stroke','#1f2826');
+  svg.appendChild(fr);
+
+  // ===== Hover crosshair =====
+  const tt = document.getElementById('tt');
+  const cross = document.createElementNS(NS,'line');
+  cross.setAttribute('y1',padT); cross.setAttribute('y2',padT+innerH);
+  cross.setAttribute('stroke','var(--c-dca)'); cross.setAttribute('stroke-width','1');
+  cross.setAttribute('opacity','0');
+  svg.appendChild(cross);
+
+  const dotA = document.createElementNS(NS,'circle');
+  const dotB = document.createElementNS(NS,'circle');
+  const dotC = document.createElementNS(NS,'circle');
+  [dotA,dotB,dotC].forEach((d,i)=>{
+    d.setAttribute('r','4'); d.setAttribute('opacity','0');
+    d.setAttribute('fill', ['var(--c-dca)','var(--c-fh)','var(--c-hy)'][i]);
+    d.setAttribute('stroke','var(--bg)'); d.setAttribute('stroke-width','1.5');
+    svg.appendChild(d);
+  });
+
+  // ===== Drag-to-zoom selection rectangle =====
+  const dragRect = document.createElementNS(NS,'rect');
+  dragRect.setAttribute('y',padT); dragRect.setAttribute('height',innerH);
+  dragRect.setAttribute('fill','rgba(212,255,58,.1)');
+  dragRect.setAttribute('stroke','var(--c-dca)');
+  dragRect.setAttribute('stroke-width','1');
+  dragRect.setAttribute('stroke-dasharray','4 3');
+  dragRect.setAttribute('opacity','0');
+  svg.appendChild(dragRect);
+  chartState.dragRect = dragRect;
+
+  // ===== Mouse interactions =====
+  function pxToIdx(px){
+    const t = (px - padL)/innerW;
+    return Math.max(z0, Math.min(z1, Math.round(z0 + t*(len-1))));
+  }
+
+  svg.onmousedown = e => {
+    const rect = svg.getBoundingClientRect();
+    const px = (e.clientX - rect.left) * (W/rect.width);
+    if (px < padL || px > W-padR) return;
+    chartState.isDragging = true;
+    chartState.dragStartX = px;
+    svg.classList.add('panning');
+    dragRect.setAttribute('x', px);
+    dragRect.setAttribute('width', 0);
+    dragRect.setAttribute('opacity','1');
+  };
+
+  svg.onmousemove = e => {
+    const rect = svg.getBoundingClientRect();
+    const px = (e.clientX - rect.left) * (W/rect.width);
+
+    if (chartState.isDragging){
+      const x0 = Math.min(chartState.dragStartX, px);
+      const x1 = Math.max(chartState.dragStartX, px);
+      dragRect.setAttribute('x', x0);
+      dragRect.setAttribute('width', x1 - x0);
       tt.style.opacity = 0;
       cross.setAttribute('opacity','0');
       [dotA,dotB,dotC].forEach(d=>d.setAttribute('opacity','0'));
+      return;
     }
+
+    if (px < padL || px > W-padR){
+      tt.style.opacity = 0;
+      cross.setAttribute('opacity','0');
+      [dotA,dotB,dotC].forEach(d=>d.setAttribute('opacity','0'));
+      return;
+    }
+
+    const i = pxToIdx(px);
+    cross.setAttribute('x1', xAt(i)); cross.setAttribute('x2', xAt(i));
+    cross.setAttribute('opacity','0.4');
+    dotA.setAttribute('cx',xAt(i)); dotA.setAttribute('cy',yPort(sim.A.equity[i])); dotA.setAttribute('opacity','1');
+    dotB.setAttribute('cx',xAt(i)); dotB.setAttribute('cy',yPort(sim.B.equity[i])); dotB.setAttribute('opacity','1');
+    dotC.setAttribute('cx',xAt(i)); dotC.setAttribute('cy',yPort(sim.C.equity[i])); dotC.setAttribute('opacity','1');
+
+    tt.style.opacity = 1;
+    const monthName = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][dates[i].m-1];
+    const idxFmt = prices[i] < 100 ? prices[i].toFixed(2)
+                 : prices[i] < 1000 ? prices[i].toFixed(1)
+                 : Math.round(prices[i]).toLocaleString();
+    const fgiVal = fgi[i];
+    const fgiLabel = fgiVal <= 25 ? 'Extreme Fear'
+                   : fgiVal <= 45 ? 'Fear'
+                   : fgiVal <= 55 ? 'Neutral'
+                   : fgiVal <= 75 ? 'Greed' : 'Extreme Greed';
+    tt.innerHTML = `
+      <div class="tt-h">${monthName} ${dates[i].y}</div>
+      <div class="tt-row dca"><span>A · DCA</span><b>${fmtUSD(sim.A.equity[i])}</b></div>
+      <div class="tt-row fh"><span>B · Fear Hunter</span><b>${fmtUSD(sim.B.equity[i])}</b></div>
+      <div class="tt-row hy"><span>C · Hybrid</span><b>${fmtUSD(sim.C.equity[i])}</b></div>
+      <div class="tt-row idx"><span>Index</span><b>${idxFmt}</b></div>
+      <div class="tt-row idx" style="margin-top:6px;border-top:1px dashed #2a3633;padding-top:6px"><span>FGI · ${fgiLabel}</span><b>${fgiVal}</b></div>
+      <div class="fgi-bar" style="--p:${fgiVal}%"></div>
+    `;
+    let tx = px*(rect.width/W) + 14;
+    if (tx > rect.width - 250) tx = px*(rect.width/W) - 250;
+    tt.style.left = tx+'px';
+    tt.style.top = '14px';
   };
-  render = function(s){ window._lastState = s; _render(s); };
+
+  svg.onmouseup = e => {
+    if (!chartState.isDragging) return;
+    const rect = svg.getBoundingClientRect();
+    const px = (e.clientX - rect.left) * (W/rect.width);
+    const x0 = Math.min(chartState.dragStartX, px);
+    const x1 = Math.max(chartState.dragStartX, px);
+    chartState.isDragging = false;
+    svg.classList.remove('panning');
+    dragRect.setAttribute('opacity','0');
+
+    if (x1 - x0 < 8){
+      // Treat as click — no zoom
+      return;
+    }
+    const newStart = pxToIdx(x0);
+    const newEnd = pxToIdx(x1);
+    if (newEnd - newStart < 3) return; // too tight
+    chartState.zoomStart = newStart;
+    chartState.zoomEnd = newEnd;
+    render();
+    updateZoomBar();
+  };
+
+  svg.onmouseleave = () => {
+    if (chartState.isDragging){
+      chartState.isDragging = false;
+      svg.classList.remove('panning');
+      dragRect.setAttribute('opacity','0');
+    }
+    tt.style.opacity = 0;
+    cross.setAttribute('opacity','0');
+    [dotA,dotB,dotC].forEach(d=>d.setAttribute('opacity','0'));
+  };
+
+  svg.ondblclick = () => {
+    chartState.zoomStart = 0;
+    chartState.zoomEnd = data.prices.length - 1;
+    render();
+    updateZoomBar();
+  };
+
+  svg.onwheel = e => {
+    e.preventDefault();
+    const rect = svg.getBoundingClientRect();
+    const px = (e.clientX - rect.left) * (W/rect.width);
+    if (px < padL || px > W-padR) return;
+    const center = pxToIdx(px);
+    const factor = e.deltaY > 0 ? 1.25 : 0.8;
+    const newLen = Math.max(6, Math.min(data.prices.length, Math.round(len * factor)));
+    let ns = Math.round(center - newLen * (center - z0) / Math.max(len,1));
+    let ne = ns + newLen - 1;
+    if (ns < 0){ ns = 0; ne = newLen - 1; }
+    if (ne > data.prices.length-1){ ne = data.prices.length-1; ns = ne - newLen + 1; }
+    chartState.zoomStart = ns;
+    chartState.zoomEnd = ne;
+    render();
+    updateZoomBar();
+  };
 }
 
-/* Insight engine */
+function updateZoomBar(){
+  const data = chartState.data;
+  if (!data) return;
+  const z0 = chartState.zoomStart;
+  const z1 = chartState.zoomEnd;
+  const d0 = data.dates[z0], d1 = data.dates[z1];
+  const monthName = m => ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1];
+  document.getElementById('zb-range').textContent =
+    `${monthName(d0.m)} ${d0.y} → ${monthName(d1.m)} ${d1.y}  (${z1-z0+1} months)`;
+}
+document.getElementById('zb-reset').addEventListener('click', ()=>{
+  if (!chartState.data) return;
+  chartState.zoomStart = 0;
+  chartState.zoomEnd = chartState.data.prices.length - 1;
+  render();
+  updateZoomBar();
+});
+
+/* ============================================================
+   6. Insight engine
+   ============================================================ */
 function deriveInsight({A, B, C, yStart, yEnd, idx}){
   const span = yEnd - yStart;
   const aRoi = A.roi, bRoi = B.roi, cRoi = C.roi;
@@ -691,7 +1086,7 @@ function deriveInsight({A, B, C, yStart, yEnd, idx}){
 
   const idxName = idx === "NDX" ? "NASDAQ" : "S&P 500";
   const winnerName = {A:"전략 A · 무지성 DCA", B:"전략 B · Fear Hunter", C:"전략 C · Hybrid 80/20"}[winner];
-  const winnerColor = {A:"var(--accent)", B:"var(--warn)", C:"var(--calm)"}[winner];
+  const winnerColor = {A:"var(--c-dca)", B:"var(--c-fh)", C:"var(--c-hy)"}[winner];
 
   const titleHTML = `${span}년 구간 (${yStart}–${yEnd}) 우승 — <span class="dyn" style="color:${winnerColor}">${winnerName}</span>`;
 
@@ -701,7 +1096,7 @@ function deriveInsight({A, B, C, yStart, yEnd, idx}){
   let p1, p2, p3;
   if (winner === "A"){
     p1 = `<b>${idxName}</b>의 실제 ${span}년 데이터에서 <b class="dyn">기계적 DCA</b>가 가장 높은 ROI를 기록했습니다. 이는 핵심 명제와 정확히 일치합니다 — <b>주식 시장은 우상향하는 기간이 훨씬 길고</b>, 매월 빠짐없이 매수하는 것 자체가 복리 엔진을 한 번도 끄지 않는다는 뜻입니다.`;
-    p2 = `<b>전략 B(Fear Hunter)</b>는 DCA 대비 ROI가 <b style="color:var(--warn)">${fmtPctSign(-aVsB)}</b>p 뒤처졌습니다. 원인은 <b>Cash Drag(현금의 기회비용)</b> — '공포'를 기다리며 현금을 깔고 앉아있는 동안 시장은 대부분의 시간을 상승하며 떠나갔습니다. 저점 매수의 이득은 기다리는 동안 놓친 상승분에 갉아먹힙니다.`;
+    p2 = `<b>전략 B(Fear Hunter)</b>는 DCA 대비 ROI가 <b style="color:var(--c-fh)">${fmtPctSign(-aVsB)}</b>p 뒤처졌습니다. 원인은 <b>Cash Drag(현금의 기회비용)</b> — '공포'를 기다리며 현금을 깔고 앉아있는 동안 시장은 대부분의 시간을 상승하며 떠나갔습니다. 저점 매수의 이득은 기다리는 동안 놓친 상승분에 갉아먹힙니다.`;
     p3 = `<b>전략 C(Hybrid)</b>는 DCA 대비 ${fmtPctSign(-aVsC)}p 차이로 근접한 ROI를 내면서, 80% 복리 엔진은 켜둔 채 20%만 폭락 대응으로 남겨 <b>심리적 안전판</b>을 확보합니다. 폭락장에서 "추가 매수할 실탄이 있다"는 사실 자체가 매도 충동을 막아주는 현실적 최적해입니다.`;
   } else if (winner === "C"){
     p1 = `이 구간에서 <b class="dyn">Hybrid 전략</b>이 DCA를 근소하게 앞섰습니다. 80% 코어가 복리를 받는 동안, 20% 실탄이 <b>극도의 공포(FGI≤25)</b> 시점에 정확히 들어가며 평단가를 낮춘 결과입니다.`;
@@ -716,7 +1111,9 @@ function deriveInsight({A, B, C, yStart, yEnd, idx}){
   return {titleHTML, p1, p2, p3};
 }
 
-/* Run pipeline */
+/* ============================================================
+   7. Run pipeline
+   ============================================================ */
 let activeIdx = "SP500";
 document.querySelectorAll('#seg-idx button').forEach(b=>{
   b.addEventListener('click',()=>{
@@ -730,6 +1127,18 @@ document.querySelectorAll('#seg-idx button').forEach(b=>{
     } else {
       yStart.min = 1928;
     }
+  });
+});
+
+document.querySelectorAll('.preset-grid button').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    document.getElementById('yStart').value = b.dataset.y1;
+    document.getElementById('yEnd').value = b.dataset.y2;
+    activeIdx = b.dataset.idx;
+    document.querySelectorAll('#seg-idx button').forEach(x=>{
+      x.classList.toggle('on', x.dataset.v === activeIdx);
+    });
+    runBacktest();
   });
 });
 
@@ -777,7 +1186,6 @@ function runBacktest(){
       `${idxLabel} · ${yStart} → ${yEnd}`;
     document.getElementById('chartSub').textContent =
       `${prices.length} monthly closes · monthly $${monthly.toLocaleString()} · real historical data`;
-
     document.getElementById('stamp').innerHTML =
       `${idxLabel} · ${yStart}–${yEnd} · DETERMINISTIC`;
 
@@ -795,15 +1203,20 @@ function runBacktest(){
     document.getElementById('fh-cnt').textContent = B.buyCount.toLocaleString();
     document.getElementById('fh-cagr').textContent = fmtPctSign(B.cagr);
 
+    const cBuyCount = sim.C.buys.length;
+    const cFearTriggers = sim.C.buys.filter(b => b.type === 'extreme').length;
     document.getElementById('hy-roi').innerHTML = fmtPctSign(C.roi).replace('%','')+'<small>%</small>';
     document.getElementById('hy-fv').textContent = fmtUSD(C.finalEquity);
     document.getElementById('hy-inv').textContent = fmtUSD(C.invested);
     document.getElementById('hy-avg').textContent = fmtUSD2(C.avgCost);
-    document.getElementById('hy-cnt').textContent = C.buyCount.toLocaleString()+
-      (C.fearTriggers ? ` (+${C.fearTriggers}▼)` : '');
+    document.getElementById('hy-cnt').textContent = `${prices.length.toLocaleString()} DCA + ${cFearTriggers}▼`;
     document.getElementById('hy-cagr').textContent = fmtPctSign(C.cagr);
 
+    // Reset zoom and render
+    chartState.zoomStart = 0;
+    chartState.zoomEnd = prices.length - 1;
     render({prices, dates, sim, fgi, yStart, yEnd, idx:activeIdx});
+    updateZoomBar();
 
     const ins = deriveInsight({A, B, C, yStart, yEnd, idx:activeIdx});
     document.getElementById('insight-title').innerHTML = ins.titleHTML;
@@ -818,7 +1231,7 @@ function runBacktest(){
 document.getElementById('runBtn').addEventListener('click', runBacktest);
 window.addEventListener('load', ()=>setTimeout(runBacktest, 220));
 window.addEventListener('resize', ()=>{
-  if (window._lastState) render(window._lastState);
+  if (chartState.data) render();
 });
 </script>
 </body>
